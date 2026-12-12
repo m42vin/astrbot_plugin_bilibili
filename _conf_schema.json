@@ -46,7 +46,7 @@
         "description": "renderer_template",
         "type": "string",
         "hint": "渲染模板",
-        "options": ["template_1", "template_2", "simple"],
+        "options": ["template_1", "template_2", "simple", "template_eggie"],
         "default": "template_2"
     },
     "node": {

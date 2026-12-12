@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=630">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'none'">
+    <title>eggie</title>
+    <style>
+        :root {
+            --accent: #a32932;
+            --line: #e4e0df;
+            --paper: #f8f6f5;
+            --serif: Georgia, "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: var(--paper);
+            color: #48403f;
+            font: 20px/1.7 "PingFang SC", "Noto Sans CJK SC", sans-serif;
+            overflow-wrap: anywhere;
+        }
+        article {
+            max-width: 630px;
+            margin: auto;
+            padding: 0 32px;
+            border-top: 5px solid var(--accent);
+        }
+        header, footer, .author { display: flex; align-items: center; gap: 16px; }
+        header { padding: 24px 0; border-bottom: 1px solid var(--line); }
+        .portrait { position: relative; flex: none; }
+        .avatar {
+            display: grid;
+            place-items: center;
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #f5e9ea;
+            color: var(--accent);
+        }
+        .pendant { position: absolute; width: 150%; left: -25%; top: -25%; }
+        .identity { flex: 1; min-width: 0; }
+        .name { font: 700 25px/1.4 var(--serif); }
+        .badge {
+            display: block;
+            width: fit-content;
+            margin-top: 4px;
+            padding: 2px 6px;
+            border-radius: 2px;
+            background: #f5e9ea;
+            color: var(--accent);
+            font: 500 16px/1.5 var(--serif);
+            white-space: nowrap;
+        }
+        .album { position: relative; width: 108px; height: 72px; flex: none; }
+        .album::before {
+            content: "";
+            position: absolute;
+            inset: 0 0 0 auto;
+            width: 72px;
+            border-radius: 50%;
+            background:
+                radial-gradient(circle, var(--paper) 2px, var(--accent) 3px 12px, transparent 13px),
+                repeating-radial-gradient(circle, transparent 0 2px, #ffffff20 3px),
+                conic-gradient(#2a2524, #685f5c 18%, #2a2524 30% 55%, #685f5c 68%, #2a2524 80%);
+        }
+        .sleeve {
+            position: relative;
+            display: block;
+            transform: rotate(-8deg);
+            background: var(--accent);
+            box-shadow: 0 3px 5px #48403f30;
+        }
+        main, blockquote { display: grid; gap: 16px; min-width: 0; }
+        main { padding: 24px 0; }
+        main:empty { display: none; }
+        h1 { margin: 0; font: 700 30px/1.45 var(--serif); }
+        .text { white-space: pre-line; }
+        .text img { height: 1.4em; vertical-align: middle; }
+        a { color: var(--accent); text-decoration: none; }
+        .gallery { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+        .gallery img { display: block; width: 100%; border-radius: 8px; }
+        .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .gallery-grid img { aspect-ratio: 1; object-fit: cover; object-position: center top; }
+        blockquote {
+            margin: 0;
+            border-left: 3px solid var(--accent);
+            background: #eeecec;
+            padding: 16px;
+            font-size: 18px;
+        }
+        .author { gap: 8px; font-weight: 700; }
+        .author img { width: 32px; height: 32px; }
+        blockquote h1 { font-size: 24px; }
+        footer { padding: 16px 0; border-top: 1px dashed #b3a9a8; font-size: 16px; }
+        .brand { margin-right: auto; font: bold italic 32px Georgia, serif; }
+        .brand span { color: var(--accent); }
+        .qr { width: 96px; padding: 8px; background: white; filter: grayscale(1) brightness(70%) contrast(500%); }
+        @media (max-width: 480px) {
+            article { padding: 0 16px; }
+            .album { display: none; }
+            footer { gap: 8px; }
+        }
+    </style>
+</head>
+<body>
+{% set live = (url or '').startswith('https://live.bilibili.com/') %}
+{% set kind = '直播通知' if live else {
+    'DYNAMIC_TYPE_AV': '视频投稿',
+    'DYNAMIC_TYPE_DRAW': '图文动态',
+    'DYNAMIC_TYPE_ARTICLE': '专栏文章',
+    'DYNAMIC_TYPE_FORWARD': '转发动态'
+}.get(type, '动态更新') %}
+
+{% macro content(title, text, images, category) -%}
+    {%- if title %}<h1>{{ title | e }}</h1>{% endif -%}
+    {%- if category == 'DYNAMIC_TYPE_AV' and text and text.startswith('投稿了新视频<br>') -%}
+        {%- set text = text.split('<br>', 1)[1] -%}
+    {%- endif -%}
+    {%- if text %}<div class="text">{{ text | safe }}</div>{% endif -%}
+    {%- set pictures = images | select | list -%}
+    {%- if pictures %}
+    <div class="gallery{% if pictures | length >= 6 %} gallery-grid{% endif %}">
+        {% for picture in pictures %}
+        <img src="{{ picture | e }}" alt="配图 {{ loop.index }}">
+        {% endfor %}
+    </div>
+    {% endif -%}
+{%- endmacro %}
+<article>
+    <header>
+        <div class="portrait">
+            {% if avatar %}
+            <img class="avatar" src="{{ avatar | e }}" alt="">
+            {% if pendant %}<img class="pendant" src="{{ pendant | e }}" alt="">{% endif %}
+            {% else %}
+            <span class="avatar">{{ (name or '未')[0] | e }}</span>
+            {% endif %}
+        </div>
+        <div class="identity">
+            <div class="name">{{ (name or '未知用户') | e }}</div>
+            <span class="badge">{{ kind }}</span>
+        </div>
+        <div class="album" aria-hidden="true">
+            <svg class="sleeve" width="72" height="72" viewBox="-36 -36 72 72">
+                <rect x="-32" y="-32" width="64" height="64" fill="none" stroke="#fff9" />
+                <path transform="translate(0 4) scale(.38)" fill="#fff"
+                    d="M-17-8C-25-22-30-45-28-57C-27-64-22-65-18-59C-12-50-8-30-6-16C-3-17 2-17 6-16C8-32 13-56 19-65C23-71 28-69 29-62C31-49 24-23 17-8C28-2 34 8 34 18C34 35 19 46 0 46C-19 46-34 35-34 18C-34 8-28-2-17-8Z" />
+            </svg>
+        </div>
+    </header>
+    <main>
+        {{- content(title, text, image_urls, type) -}}
+        {% if forward %}
+        <blockquote>
+            <div class="author">
+                {% if forward.avatar %}<img class="avatar" src="{{ forward.avatar | e }}" alt="">{% endif %}
+                {{ (forward.name or '原动态') | e }}
+            </div>
+            {{ content(forward.title, forward.text, forward.image_urls, forward.type) }}
+        </blockquote>
+        {% endif -%}
+    </main>
+    <footer>
+        <div class="brand">eggie<span>.</span></div>
+        {% if qrcode %}
+        <span>{{ '扫码进入直播间' if live else '扫码观看视频' if type == 'DYNAMIC_TYPE_AV' else '扫码查看原文' }}</span>
+        <img class="qr" src="{{ qrcode | e }}" alt="二维码">
+        {% endif %}
+    </footer>
+</article>
+</body>
+</html>

@@ -52,6 +52,12 @@ CARD_TEMPLATES: Dict[str, dict] = {
         "file": "template_2.html",
         "path": _asset_path("template_2.html"),
     },
+    "template_eggie": {
+        "name": "eggie 唱片风格",
+        "description": "暖白纸面、酒红封套与黑胶唱片",
+        "file": "template_eggie.html",
+        "path": _asset_path("template_eggie.html"),
+    },
     "simple": {
         "name": "简约风格",
         "description": "简洁现代的设计",

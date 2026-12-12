@@ -18,16 +18,58 @@ PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 BANNER_PATH = os.path.join(PROJECT_ROOT, "assets", "banner.png")
 
 
-def load_banner_base64() -> str:
-    """加载 banner 图片为 base64"""
-    if os.path.exists(BANNER_PATH):
-        with open(BANNER_PATH, "rb") as f:
+def load_png(path: str) -> str:
+    if os.path.exists(path):
+        with open(path, "rb") as f:
             base64_str = base64.b64encode(f.read()).decode("utf-8")
             return f"data:image/png;base64,{base64_str}"
     return ""
 
 
-BANNER_BASE64 = load_banner_base64()
+BANNER_BASE64 = load_png(BANNER_PATH)
+LOCAL_AVATAR = load_png(os.path.join(PROJECT_ROOT, "assets", "Astrbot.png"))
+
+
+def svg_url(svg: str) -> str:
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def crop_chart(number: int, width: int, height: int) -> str:
+    """三段色带标明原图方向，裁切后仍能读出图片序号和保留区域。"""
+    vertical = height > width
+    labels = ("TOP", "MID", "BOTTOM") if vertical else ("LEFT", "MID", "RIGHT")
+    colors = ("#a32932", "#356760", "#424c74")
+    w, h = (width, height // 3) if vertical else (width // 3, height)
+    bands = []
+    for i, (label, color) in enumerate(zip(labels, colors)):
+        x, y = (0, i * h) if vertical else (i * w, 0)
+        bands.append(
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{color}"/>'
+            f'<text x="{x + w // 2}" y="{y + h // 2}" fill="white" '
+            f'text-anchor="middle" dominant-baseline="middle">{number:02} · {label}</text>'
+        )
+    return svg_url(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'font-family="sans-serif" font-size="36">{"".join(bands)}</svg>'
+    )
+
+
+CROP_IMAGES = [
+    crop_chart(i, 300, 1200) if i % 2 else crop_chart(i, 1200, 300)
+    for i in range(1, 10)
+]
+LIVE_COVER = svg_url(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540">'
+    '<rect width="960" height="540" fill="#a32932"/>'
+    '<text x="480" y="290" fill="white" font-size="72" text-anchor="middle">eggie · LIVE</text>'
+    '</svg>'
+)
+LOCAL_PENDANT = svg_url(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="150" height="150">'
+    '<circle cx="75" cy="75" r="52" fill="none" stroke="#a32932" stroke-width="6"/>'
+    '<path d="M116 92L123 109L140 116L123 123L116 140L109 123L92 116L109 109Z" fill="#a32932"/>'
+    '</svg>'
+)
 
 
 def create_qrcode_sync(url: str) -> str:
@@ -149,6 +191,23 @@ MOCK_USERS = [
 
 class MockDataGenerator:
     """模拟数据生成器"""
+
+    @staticmethod
+    def live_notification(
+        text: str, title: str = "周五晚上的点歌会", cover: str = LIVE_COVER
+    ) -> Dict[str, Any]:
+        """与 build_live_payload 一致，直播由 URL 识别，无封面时仍保留空字符串。"""
+        url = "https://live.bilibili.com/123456"
+        return {
+            **create_base_render_data(),
+            "name": "AstrBot",
+            "avatar": LOCAL_AVATAR,
+            "title": title,
+            "text": text,
+            "url": url,
+            "qrcode": create_qrcode_sync(url),
+            "image_urls": [cover],
+        }
 
     @staticmethod
     def video_dynamic(
@@ -369,6 +428,22 @@ def get_all_mock_scenarios() -> Dict[str, Dict[str, Any]]:
     """
     gen = MockDataGenerator()
 
+    started = "📣 你订阅的UP 「eggie」 开播了！"
+    ended = "📣 你订阅的UP 「eggie」 下播了！"
+
+    def chart_post(images: List[str]) -> Dict[str, Any]:
+        return {
+            **gen.draw_dynamic(content="图片排列与裁切测试"),
+            "avatar": LOCAL_AVATAR,
+            "image_urls": images,
+        }
+
+    def chart_forward(images: List[str], comment: str = "转发动态") -> Dict[str, Any]:
+        data = gen.forward_dynamic(comment=comment, forward_type="draw")
+        data["avatar"] = LOCAL_AVATAR
+        data["forward"].update(avatar=LOCAL_AVATAR, image_urls=images)
+        return data
+
     scenarios = {
         # ===== 视频动态 =====
         "视频动态_标准": gen.video_dynamic(),
@@ -378,6 +453,14 @@ def get_all_mock_scenarios() -> Dict[str, Dict[str, Any]]:
         ),
         "视频动态_无二维码": gen.video_dynamic(with_qrcode=False),
         "视频动态_长用户名": gen.video_dynamic(user_index=4),
+        # ===== 直播通知 =====
+        "直播通知_开播": gen.live_notification(started),
+        "直播通知_下播": gen.live_notification(ended + "<br>本场直播时长：2小时30分钟15秒"),
+        "直播通知_下播无时长": gen.live_notification(ended),
+        "直播通知_无封面": gen.live_notification(started, cover=""),
+        "直播通知_长标题": gen.live_notification(
+            started, title="【特别歌回】从第一首歌唱到现在，和大家一起重温那些年点过的歌，今晚也欢迎来直播间点歌！"
+        ),
         # ===== 图文动态 =====
         "图文动态_1图": gen.draw_dynamic(image_count=1),
         "图文动态_2图": gen.draw_dynamic(image_count=2),
@@ -388,6 +471,11 @@ def get_all_mock_scenarios() -> Dict[str, Dict[str, Any]]:
         "图文动态_7图": gen.draw_dynamic(image_count=7),
         "图文动态_8图": gen.draw_dynamic(image_count=8),
         "图文动态_9图": gen.draw_dynamic(image_count=9),
+        "图文动态_单张长图": chart_post(CROP_IMAGES[:1]),
+        "图文动态_单张超宽图": chart_post(CROP_IMAGES[1:2]),
+        "图文动态_5图混合比例": chart_post(CROP_IMAGES[:5]),
+        "图文动态_6图混合比例": chart_post(CROP_IMAGES[:6]),
+        "图文动态_9图长图": chart_post(CROP_IMAGES),
         "图文动态_带话题": gen.draw_dynamic(with_topic=True, image_count=3),
         "图文动态_带表情": gen.draw_dynamic(with_emoji=True, image_count=2),
         "图文动态_带标题": gen.draw_dynamic(title="今日份的快乐分享", image_count=4),
@@ -418,7 +506,21 @@ def get_all_mock_scenarios() -> Dict[str, Dict[str, Any]]:
         "转发动态_长评论": gen.forward_dynamic(
             comment="这个视频/动态太棒了！强烈推荐给大家！" * 5, forward_type="video"
         ),
+        "转发动态_转发九宫格": chart_forward(CROP_IMAGES),
+        "转发动态_转发长图": chart_forward(CROP_IMAGES[:1]),
+        "转发动态_无评论": chart_forward(CROP_IMAGES[1:2], comment=""),
         # ===== 边界情况 =====
+        "边界_头像挂件": {
+            **gen.word_dynamic(with_emoji=False),
+            "avatar": LOCAL_AVATAR,
+            "pendant": LOCAL_PENDANT,
+        },
+        "边界_超长连续文本": {
+            **gen.word_dynamic(content="abcdefghij" * 30, with_emoji=False),
+            "avatar": LOCAL_AVATAR,
+        },
+        # 六个地址仅五张有效图片，应维持单列。
+        "边界_部分图片地址为空": chart_post([*CROP_IMAGES[:2], "", *CROP_IMAGES[2:5]]),
         "边界_空内容": {
             **create_base_render_data(),
             "name": "测试用户",
@@ -459,6 +561,7 @@ def get_scenarios_by_category() -> Dict[str, List[str]]:
     all_names = get_scenario_names()
     categories = {
         "视频动态": [],
+        "直播通知": [],
         "图文动态": [],
         "文字动态": [],
         "专栏文章": [],
